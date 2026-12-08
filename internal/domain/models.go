@@ -86,7 +86,9 @@ type RentalOrder struct {
 	Customer            *Customer     `gorm:"foreignKey:CustomerID" json:"customer,omitempty"`
 	OrderDate           string        `gorm:"type:date;not null" json:"order_date"`
 	StartDate           string        `gorm:"type:date;not null" json:"start_date"`
+	StartTime           string        `gorm:"type:varchar(10);default:'08:00'" json:"start_time"`
 	EndDate             *string       `gorm:"type:date" json:"end_date"`
+	EndTime             string        `gorm:"type:varchar(10);default:'08:00'" json:"end_time"`
 	RentalDurationType  string        `gorm:"type:enum('JAM','HARI','BULAN');default:'HARI'" json:"rental_duration_type"`
 	DurationValue       int           `gorm:"default:1" json:"duration_value"`
 	ProjectLocation     string        `gorm:"type:text;not null" json:"project_location"`

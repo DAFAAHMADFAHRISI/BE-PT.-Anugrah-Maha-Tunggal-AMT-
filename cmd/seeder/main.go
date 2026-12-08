@@ -391,22 +391,35 @@ func seedAllData(db *gorm.DB) {
 	}
 	fmt.Println("   - Master 4 Kriteria (C1..C4) dan Bobot Preferensi (W1..W4) berhasil disimpan.")
 
-	// 6. Seed Riwayat Log Operasional Harian awal untuk setiap unit
+	// 6. Seed Riwayat Log Operasional Harian (Historis 2022 & 1 Data Tahun Berjalan 2026)
 	staffID := users[1].ID // Dafa (Admin)
 	for _, u := range units {
-		logOp := domain.OperationalLog{
+		// Log historis Januari 2022
+		log2022 := domain.OperationalLog{
 			UnitID:        u.ID,
-			LogDate:       "2026-11-10",
-			HourMeter:     u.HourMeter,
-			MachineAge:    u.MachineAge,
-			BreakdownFreq: u.BreakdownFrequency,
-			IdleDays:      u.IdleDays,
+			LogDate:       "2022-01-31",
+			HourMeter:     math.Round(u.HourMeter * 0.45),
+			MachineAge:    math.Max(1, u.MachineAge-4),
+			BreakdownFreq: math.Max(0, math.Round(u.BreakdownFrequency*0.4)),
+			IdleDays:      math.Max(1, math.Round(u.IdleDays*0.7)),
 			RecordedBy:    &staffID,
-			Notes:         fmt.Sprintf("Pencatatan variabel operasional rutin unit %s (%s)", u.UnitCode, u.Brand),
+			Notes:         fmt.Sprintf("Rekap operasional akhir Januari 2022 unit %s (%s)", u.UnitCode, u.Brand),
 		}
-		db.Create(&logOp)
+		db.Create(&log2022)
 	}
-	fmt.Printf("   - %d Log Operasional Armada awal berhasil direkam.\n", len(units))
+	// 1 Log Operasional untuk Tahun 2026
+	uLatest := units[len(units)-1]
+	db.Create(&domain.OperationalLog{
+		UnitID:        uLatest.ID,
+		LogDate:       "2026-12-08",
+		HourMeter:     uLatest.HourMeter,
+		MachineAge:    uLatest.MachineAge,
+		BreakdownFreq: uLatest.BreakdownFrequency,
+		IdleDays:      uLatest.IdleDays,
+		RecordedBy:    &staffID,
+		Notes:         fmt.Sprintf("Pencatatan variabel operasional tahun 2026 unit %s (%s)", uLatest.UnitCode, uLatest.Brand),
+	})
+	fmt.Printf("   - Log Operasional Armada berhasil direkam (%d historis 2022 + 1 data tahun 2026).\n", len(units))
 
 	// 7. Eksekusi Engine SAW untuk Snapshot Historis 2022 (Dataset Excel) & Snapshot Terkini 2026
 	// 7a. Snapshot Historis Tahun 2022 (akhir Januari 2022)
@@ -497,18 +510,16 @@ func seedAllData(db *gorm.DB) {
 	// 8. Impor Seluruh Data Historis Transaksi Excel (Januari 2022)
 	seedExcelRentalOrders(db, users, units, operators, customers)
 
-	// 9. Seed Contoh Transaksi Order Sewa & Surat Jalan Aktif Tahun Berjalan (November 2026)
+	// 9. Seed 1 Contoh Transaksi Order Sewa & Surat Jalan Tahun Berjalan (2026)
 	adminID := users[1].ID
 	unit7ID := units[7].ID // FK-07-01 (Sedang disewa)
-	unit3ID := units[3].ID // FK-03-01
-	unit0ID := units[0].ID // FK-2.5-01
 
-	endDate1 := "2026-11-12"
+	endDate1 := "2026-12-10"
 	order1 := domain.RentalOrder{
-		OrderNumber:         "ORD-202611-0001",
+		OrderNumber:         "ORD-202612-0001",
 		CustomerID:          customers[0].ID, // PT. Metalindo Guna
-		OrderDate:           "2026-11-08",
-		StartDate:           "2026-11-09",
+		OrderDate:           "2026-12-07",
+		StartDate:           "2026-12-08",
 		EndDate:             &endDate1,
 		RentalDurationType:  "HARI",
 		DurationValue:       3,
@@ -519,18 +530,18 @@ func seedAllData(db *gorm.DB) {
 		UnitID:              &unit7ID,
 		AgreedPrice:         7500000,
 		Status:              "ACTIVE",
-		PoReference:         "PO-MTL/XI/2026/045",
+		PoReference:         "PO-MTL/XII/2026/001",
 		Notes:               "Bongkar muatan alat berat dan material baja di dermaga PIK",
 		CreatedBy:           &adminID,
 	}
 	db.Create(&order1)
 
 	sj1 := domain.DeliveryLetter{
-		LetterNumber:      "SJ-202611-0001",
+		LetterNumber:      "SJ-202612-0001",
 		RentalOrderID:     order1.ID,
 		UnitID:            unit7ID,
 		OperatorID:        operators[1].ID, // Roni
-		IssueDate:         "2026-11-09",
+		IssueDate:         "2026-12-08",
 		DepartureTime:     "08:00:00",
 		JobDescription:    "Bongkar muat kontainer baja dan pemindahan material kargo",
 		RecipientName:     "Pak Rudi",
@@ -538,68 +549,10 @@ func seedAllData(db *gorm.DB) {
 		Notes:             "Unit dan operator bertugas di lokasi proyek PIK",
 	}
 	db.Create(&sj1)
-
-	endDate2 := "2026-11-05"
-	order2 := domain.RentalOrder{
-		OrderNumber:         "ORD-202611-0002",
-		CustomerID:          customers[2].ID, // PT. Contena Pratama
-		OrderDate:           "2026-11-01",
-		StartDate:           "2026-11-02",
-		EndDate:             &endDate2,
-		RentalDurationType:  "HARI",
-		DurationValue:       4,
-		ProjectLocation:     "Sungai Tiram, Cilincing, Jakarta Utara",
-		LocationPicName:     "Pak Hendra",
-		LocationPicPhone:    "081234567893",
-		RequiredCapacityTon: 3.0,
-		UnitID:              &unit3ID,
-		AgreedPrice:         4500000,
-		Status:              "COMPLETED",
-		PoReference:         "PO-CP/XI/2026/012",
-		Notes:               "Sewa forklift 3 ton penataan depo kontainer",
-		CreatedBy:           &adminID,
-	}
-	db.Create(&order2)
-
-	sj2 := domain.DeliveryLetter{
-		LetterNumber:      "SJ-202611-0002",
-		RentalOrderID:     order2.ID,
-		UnitID:            unit3ID,
-		OperatorID:        operators[2].ID, // Oni
-		IssueDate:         "2026-11-02",
-		DepartureTime:     "09:00:00",
-		JobDescription:    "Penataan kargo depo",
-		RecipientName:     "Pak Hendra",
-		OperationalStatus: "FINISHED",
-		Notes:             "Operasional selesai dengan baik",
-	}
-	db.Create(&sj2)
-
-	endDate3 := "2026-11-20"
-	order3 := domain.RentalOrder{
-		OrderNumber:         "ORD-202611-0003",
-		CustomerID:          customers[1].ID, // PT. Fajar Bahari
-		OrderDate:           "2026-11-14",
-		StartDate:           "2026-11-15",
-		EndDate:             &endDate3,
-		RentalDurationType:  "HARI",
-		DurationValue:       5,
-		ProjectLocation:     "Marunda Center Blok A, Jakarta Utara",
-		LocationPicName:     "Ibu Siska",
-		LocationPicPhone:    "081234567892",
-		RequiredCapacityTon: 2.5,
-		UnitID:              &unit0ID,
-		AgreedPrice:         3500000,
-		Status:              "PENDING",
-		PoReference:         "PO-FB/XI/2026/089",
-		Notes:               "Menunggu verifikasi DP sewa",
-		CreatedBy:           &adminID,
-	}
-	db.Create(&order3)
-	fmt.Println("   - Transaksi sewa aktif & berjalan (2026-11) berhasil disiapkan.")
+	fmt.Println("   - 1 Transaksi sewa & surat jalan tahun 2026 berhasil disiapkan.")
 
 	// 10. Seed Contoh Dokumen SPK Pemeliharaan Bengkel Terbitan SAW
-	// Seed SPK untuk 2022 (sesuai periode data transaksi Excel) dan 2026
+	// Seed SPK untuk 2022 (historis Excel) dan 1 SPK untuk 2026
 	unit10ID := units[9].ID // FK-10-01
 	unit05ID := units[5].ID // FK-05-01
 	unit07ID := units[7].ID // FK-07-01
@@ -636,13 +589,13 @@ func seedAllData(db *gorm.DB) {
 			Notes:          "Perawatan pencegahan preventif berkala.",
 		},
 		{
-			SPKNumber:      "SPK-MT-20261110-001",
+			SPKNumber:      "SPK-MT-20261208-001",
 			UnitID:         unit10ID,
 			RiskScore:      0.8250,
 			RiskStatus:     "CRITICAL",
 			MechanicName:   "Bp. Slamet Riyadi (Kepala Mekanik Bengkel)",
 			ComplaintNotes: "Overhaul sistem hidrolik silinder utama, kuras oli transmisi, dan penggantian filter solar & oli berkala",
-			ScheduledDate:  "2026-11-12",
+			ScheduledDate:  "2026-12-09",
 			Status:         "IN_PROGRESS",
 			IssuedBy:       &direkturID,
 			IssuedAt:       time.Now(),
