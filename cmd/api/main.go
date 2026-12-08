@@ -79,7 +79,10 @@ func main() {
 
 			// Profil & Manajemen Akun Pengguna
 			protected.GET("/auth/profile", authHandler.GetProfile)
-			protected.GET("/users", authHandler.GetUsers)
+			protected.GET("/users",
+				middleware.RequireRole("direktur"),
+				authHandler.GetUsers,
+			)
 
 			// Dashboard (Diizinkan untuk semua role untuk saat ini)
 			protected.GET("/dashboard/direktur",
@@ -107,6 +110,7 @@ func main() {
 			protected.GET("/orders", orderDeliveryHandler.GetOrders)
 			protected.GET("/orders/:id", orderDeliveryHandler.GetOrderByID)
 			protected.POST("/orders", orderDeliveryHandler.CreateOrder)
+			protected.PUT("/orders/:id", orderDeliveryHandler.UpdateOrder)
 			protected.PATCH("/orders/:id/status", orderDeliveryHandler.UpdateOrderStatus)
 
 			// Surat Jalan Operasional (Delivery Letters)
